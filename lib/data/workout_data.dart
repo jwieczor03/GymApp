@@ -7,7 +7,8 @@ import 'package:gymapp/models/workout.dart';
 class WorkoutData extends ChangeNotifier {
   final db = HiveDatabase();
 
-  List<Workout> workoutLisst = [
+  // Poprawiona nazwa zmiennej (workoutList zamiast workoutLisst)
+  List<Workout> workoutList = [
     Workout(name: "Upper body", exercises: [
       Exercises(name: "Bench Press", weight: "60kg", sets: 4, reps: 8),
       Exercises(name: "Pull Ups", weight: "Bodyweight", sets: 3, reps: 10),
@@ -19,36 +20,38 @@ class WorkoutData extends ChangeNotifier {
 
   void initializeWorkouts() {
     if (db.previousDataExists()) {
-      workoutLisst = db.readFromDatabase();
+      workoutList = db.readWorkouts(); // Użyj nowej metody
     } else {
-      db.saveToDatabase(workoutLisst);
+      db.saveToDatabase(workoutList);
     }
 
     loadHeatMapData();
   }
 
   List<Workout> getWorkouts() {
-    return workoutLisst;
+    return workoutList;
   }
 
   void addWorkout(String name) {
-    workoutLisst.add(Workout(name: name, exercises: []));
-
+    workoutList.add(Workout(name: name, exercises: []));
     notifyListeners();
-    db.saveToDatabase(workoutLisst);
+    db.saveToDatabase(workoutList); // Zapisz całą listę
   }
 
   int numberOfExercises(String workoutName) {
-    Workout relevantWorkout =
-        workoutLisst.firstWhere((workout) => workout.name == workoutName);
-
+    final relevantWorkout = workoutList.firstWhere(
+      (workout) => workout.name == workoutName,
+      orElse: () => Workout(name: "Default", exercises: []),
+    );
     return relevantWorkout.exercises.length;
   }
 
   void addExercise(String workoutName, String exerciseName, String weight,
       int sets, int reps) {
-    Workout relevantWorkout =
-        workoutLisst.firstWhere((workout) => workout.name == workoutName);
+    final relevantWorkout = workoutList.firstWhere(
+      (workout) => workout.name == workoutName,
+      orElse: () => Workout(name: "Default", exercises: []),
+    );
 
     relevantWorkout.exercises.add(Exercises(
       name: exerciseName,
@@ -58,20 +61,38 @@ class WorkoutData extends ChangeNotifier {
     ));
 
     notifyListeners();
-    db.saveToDatabase(workoutLisst);
+    db.saveToDatabase(workoutList); // Zapisz całą listę
   }
 
   void checkOffExercise(String workoutName, String exerciseName) {
-    Workout relevantWorkout =
-        workoutLisst.firstWhere((workout) => workout.name == workoutName);
+    final relevantWorkout = workoutList.firstWhere(
+      (workout) => workout.name == workoutName,
+    );
 
-    Exercises relevantExercise = relevantWorkout.exercises
-        .firstWhere((exercise) => exercise.name == exerciseName);
+    final relevantExercise = relevantWorkout.exercises.firstWhere(
+      (exercise) => exercise.name == exerciseName,
+    );
 
     relevantExercise.isCompleted = true;
 
     notifyListeners();
-    db.saveToDatabase(workoutLisst);
+    db.saveToDatabase(workoutList);
+    loadHeatMapData();
+  }
+
+  void resetExercise(String workoutName, String exerciseName) {
+    final relevantWorkout = workoutList.firstWhere(
+      (workout) => workout.name == workoutName,
+    );
+
+    final relevantExercise = relevantWorkout.exercises.firstWhere(
+      (exercise) => exercise.name == exerciseName,
+    );
+
+    relevantExercise.isCompleted = false;
+
+    notifyListeners();
+    db.saveToDatabase(workoutList);
     loadHeatMapData();
   }
 
@@ -82,25 +103,17 @@ class WorkoutData extends ChangeNotifier {
   Map<DateTime, int> heatMapData = {};
 
   void loadHeatMapData() {
-    DateTime startDate = createDateTimeObject(getstartDate());
+    final startDate = createDateTimeObject(getstartDate());
+    final daysInBetween = DateTime.now().difference(startDate).inDays;
 
-    int daysInBetween = DateTime.now().difference(startDate).inDays;
+    heatMapData.clear(); // Wyczyść przed ponownym ładowaniem
 
     for (int i = 0; i <= daysInBetween; i++) {
-      String yyyymmdd =
-          convertDateTimeToString(startDate.add(Duration(days: i)));
+      final date = startDate.add(Duration(days: i));
+      final yyyymmdd = convertDateTimeToString(date);
+      final completionStatus = db.getCompletionStatus(yyyymmdd);
 
-      int completionStatus = db.getCompletionStatus(yyyymmdd);
-
-      int year = startDate.add(Duration(days: i)).year;
-      int month = startDate.add(Duration(days: i)).month;
-      int day = startDate.add(Duration(days: i)).day;
-
-      final percentForEachDay = <DateTime, int>{
-        DateTime(year, month, day): completionStatus
-      };
-
-      heatMapData.addEntries(percentForEachDay.entries);
+      heatMapData[DateTime(date.year, date.month, date.day)] = completionStatus;
     }
   }
 }

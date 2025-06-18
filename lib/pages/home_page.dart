@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gymapp/components/heat_map.dart';
-import 'package:gymapp/data/workout_data.dart';
 import 'package:gymapp/pages/workout_page.dart';
 import 'package:provider/provider.dart';
+import 'package:gymapp/providers/workout_provider.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,41 +15,56 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    // Initialize the workout data when the HomePage is created
-    Provider.of<WorkoutData>(context, listen: false).initializeWorkouts();
+    Provider.of<WorkoutProvider>(context, listen: false).initializeWorkouts();
   }
 
-  final TextEditingController newworkoutNameController =
+  final TextEditingController newWorkoutNameController =
       TextEditingController();
 
   void createNewWorkout() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-          title: const Text('Create New Workout'),
-          content: TextField(
-            controller: newworkoutNameController,
-            decoration: const InputDecoration(
-              hintText: 'Enter workout name',
+        backgroundColor: Colors.grey[900],
+        title: const Text('Create New Workout',
+            style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: newWorkoutNameController,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'Enter workout name',
+            hintStyle: TextStyle(color: Colors.grey[400]),
+            filled: true,
+            fillColor: Colors.grey[800],
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
             ),
           ),
-          actions: [
-            MaterialButton(
-              onPressed: save,
-              child: Text("Save"),
+        ),
+        actions: [
+          TextButton(
+            onPressed: cancel,
+            child: Text("Cancel", style: TextStyle(color: Colors.grey[400])),
+          ),
+          ElevatedButton(
+            onPressed: save,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue[800],
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            MaterialButton(
-              onPressed: cancel,
-              child: Text("Cancel"),
-            ),
-          ]),
+            child: const Text("Save", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
     );
   }
 
   void save() {
-    Provider.of<WorkoutData>(context, listen: false)
-        .addWorkout(newworkoutNameController.text);
-
+    Provider.of<WorkoutProvider>(context, listen: false)
+        .addWorkout(newWorkoutNameController.text);
     Navigator.pop(context);
     clearTextField();
   }
@@ -60,53 +75,110 @@ class _HomePageState extends State<HomePage> {
   }
 
   void clearTextField() {
-    newworkoutNameController.clear();
+    newWorkoutNameController.clear();
   }
 
   void goToWorkoutPage(String workoutName) {
     Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => WorkoutPage(
-            workoutName: workoutName,
-          ),
-        ));
+      context,
+      MaterialPageRoute(
+        builder: (context) => WorkoutPage(workoutName: workoutName),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<WorkoutData>(
-      builder: (context, workoutData, child) => Scaffold(
-          appBar: AppBar(
-            title: const Text('Gym App'),
-          ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: createNewWorkout,
-            child: const Icon(Icons.add),
-          ),
-          body: ListView(
-            children: [
-              MyHeatMap(
-                datasets: workoutData.heatMapData,
-                stratDate: workoutData.getstartDate(),
+    return Consumer<WorkoutProvider>(
+      builder: (context, workoutProvider, child) => Scaffold(
+        backgroundColor: Colors.grey[900],
+        appBar: AppBar(
+          title:
+              const Text('Gym Tracker', style: TextStyle(color: Colors.white)),
+          backgroundColor: Colors.grey[900],
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: createNewWorkout,
+          backgroundColor: Colors.blue[800],
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 25.0, top: 25, bottom: 10),
+              child: Text(
+                'Training Calendar',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[300],
+                ),
               ),
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: workoutData.getWorkouts().length,
-                itemBuilder: (context, index) {
-                  final workout = workoutData.getWorkouts()[index];
-                  return ListTile(
-                    title: Text(workout.name),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.arrow_forward_ios),
-                      onPressed: () => goToWorkoutPage(workout.name),
-                    ),
-                  );
-                },
+            ),
+            MyHeatMap(
+              datasets: workoutProvider.heatMapData,
+              stratDate: workoutProvider.getStartDate(),
+            ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.only(left: 25.0, bottom: 10),
+              child: Text(
+                'My Workouts',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[300],
+                ),
               ),
-            ],
-          )),
+            ),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.grey[800],
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                  ),
+                ),
+                child: ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: workoutProvider.workoutList.length,
+                  itemBuilder: (context, index) {
+                    final workout = workoutProvider.workoutList[index];
+                    return Container(
+                      margin: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[850],
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: ListTile(
+                        title: Text(
+                          workout.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.arrow_forward_ios,
+                          color: Colors.grey[400],
+                          size: 20,
+                        ),
+                        onTap: () => goToWorkoutPage(workout.name),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
