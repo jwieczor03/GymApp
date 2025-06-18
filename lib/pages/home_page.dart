@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gymapp/components/heat_map.dart';
 import 'package:gymapp/data/workout_data.dart';
 import 'package:gymapp/pages/workout_page.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,13 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    // Initialize the workout data when the HomePage is created
+    Provider.of<WorkoutData>(context, listen: false).initializeWorkouts();
+  }
+
   final TextEditingController newworkoutNameController =
       TextEditingController();
 
@@ -69,27 +77,36 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Consumer<WorkoutData>(
       builder: (context, workoutData, child) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Gym App'),
-        ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: createNewWorkout,
-          child: const Icon(Icons.add),
-        ),
-        body: ListView.builder(
-          itemCount: workoutData.getWorkouts().length,
-          itemBuilder: (context, index) {
-            final workout = workoutData.getWorkouts()[index];
-            return ListTile(
-              title: Text(workout.name),
-              trailing: IconButton(
-                icon: const Icon(Icons.arrow_forward_ios),
-                onPressed: () => goToWorkoutPage(workout.name),
+          appBar: AppBar(
+            title: const Text('Gym App'),
+          ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: createNewWorkout,
+            child: const Icon(Icons.add),
+          ),
+          body: ListView(
+            children: [
+              MyHeatMap(
+                datasets: workoutData.heatMapData,
+                stratDate: workoutData.getstartDate(),
               ),
-            );
-          },
-        ),
-      ),
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: workoutData.getWorkouts().length,
+                itemBuilder: (context, index) {
+                  final workout = workoutData.getWorkouts()[index];
+                  return ListTile(
+                    title: Text(workout.name),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.arrow_forward_ios),
+                      onPressed: () => goToWorkoutPage(workout.name),
+                    ),
+                  );
+                },
+              ),
+            ],
+          )),
     );
   }
 }
