@@ -1,10 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.gymapp"> <!-- Upewnij się, że package jest ustawiony -->
+    package="com.example.gymapp">
 
-    <!-- Dodaj wymagane uprawnienia -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
 
     <application
         android:label="gymapp"
@@ -31,7 +32,6 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- Dodaj odbiornik dla powiadomień po restarcie urządzenia -->
         <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

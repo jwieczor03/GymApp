@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gymapp/models/exercise.dart';
 import 'package:gymapp/models/scheduled_workout.dart';
 import 'package:gymapp/models/workout.dart';
@@ -12,6 +13,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:cached_network_image/cached_network_image.dart';
 
 final FlutterLocalNotificationsPlugin notificationsPlugin =
     FlutterLocalNotificationsPlugin();
@@ -29,7 +31,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
   TimeOfDay? _selectedTime;
   String? _selectedWorkout;
   final List<Exercises> _selectedExercises = [];
-  String? _weatherInfo;
+  Map<String, dynamic>? _weatherData;
   bool _isLoadingWeather = false;
   final TextEditingController _cityController = TextEditingController();
 
@@ -53,48 +55,112 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
         InitializationSettings(
       android: initializationSettingsAndroid,
     );
-    await notificationsPlugin.initialize(initializationSettings);
+    await notificationsPlugin.initialize(
+      initializationSettings,
+      onDidReceiveNotificationResponse: (details) {},
+    );
+  }
+
+  Future<bool> _requestExactAlarmPermission() async {
+    debugPrint('requestExactAlarmsPermission is not implemented.');
+    return false;
   }
 
   Future<void> _scheduleNotification(
-      String title, String body, DateTime scheduledTime) async {
-    await notificationsPlugin.zonedSchedule(
-      0,
-      title,
-      body,
-      tz.TZDateTime.from(scheduledTime, tz.local),
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'workout_reminder',
-          'Workout Reminders',
-          channelDescription: 'Reminders for scheduled workouts',
-          importance: Importance.max,
-          priority: Priority.high,
-          playSound: true,
-        ),
-      ),
-      androidAllowWhileIdle: true,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
+    String title,
+    String body,
+    DateTime scheduledTime,
+  ) async {
+    final androidPlatformChannelSpecifics = AndroidNotificationDetails(
+      'workout_channel_id',
+      'Przypomnienia o treningach',
+      channelDescription: 'Kanał dla przypomnień o zaplanowanych treningach',
+      importance: Importance.high,
+      priority: Priority.high,
+      ticker: 'ticker',
     );
+
+    final platformChannelSpecifics = NotificationDetails(
+      android: androidPlatformChannelSpecifics,
+    );
+
+    try {
+      // First try with exact alarm
+      await notificationsPlugin.zonedSchedule(
+        0,
+        title,
+        body,
+        tz.TZDateTime.from(scheduledTime, tz.local),
+        platformChannelSpecifics,
+        androidAllowWhileIdle: true,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } on PlatformException catch (e) {
+      if (e.code == 'exact_alarms_not_permitted') {
+        // If exact alarms are not permitted, request permission
+        final hasPermission = await _requestExactAlarmPermission();
+
+        if (hasPermission) {
+          // Try again with permission
+          await notificationsPlugin.zonedSchedule(
+            0,
+            title,
+            body,
+            tz.TZDateTime.from(scheduledTime, tz.local),
+            platformChannelSpecifics,
+            androidAllowWhileIdle: true,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        } else {
+          // Fallback to non-exact alarm if permission is denied
+          await notificationsPlugin.zonedSchedule(
+            0,
+            title,
+            body,
+            tz.TZDateTime.from(scheduledTime, tz.local),
+            platformChannelSpecifics,
+            androidAllowWhileIdle: false,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        }
+      } else {
+        rethrow;
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content:
+                Text('Błąd podczas planowania powiadomienia: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _fetchWeather() async {
     if (_selectedDate == null ||
         _selectedTime == null ||
         _cityController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select date, time and enter city name'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Proszę wybrać datę, godzinę i wprowadzić miasto'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
       return;
     }
 
+    if (!mounted) return;
     setState(() {
       _isLoadingWeather = true;
-      _weatherInfo = null;
+      _weatherData = null;
     });
 
     try {
@@ -106,7 +172,6 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
         _selectedTime!.minute,
       );
 
-      // Replace with your actual WeatherAPI key
       const apiKey = '04542d485b6b4dc188c141010251906';
       final city = _cityController.text.trim();
       final response = await http.get(
@@ -114,64 +179,184 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
             'http://api.weatherapi.com/v1/forecast.json?key=$apiKey&q=$city&days=10&aqi=no&alerts=no'),
       );
 
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final forecastDays = data['forecast']['forecastday'];
+        final forecastDays = data['forecast']?['forecastday'] as List?;
 
-        // Find the matching forecast day
-        final formattedSelectedDate =
-            DateFormat('yyyy-MM-dd').format(scheduledDateTime);
-        final forecastDay = forecastDays.firstWhere(
-          (day) => day['date'] == formattedSelectedDate,
-          orElse: () => null,
-        );
-
-        if (forecastDay != null) {
-          // Find the matching hour
-          final hour = scheduledDateTime.hour;
-          final weatherData = forecastDay['hour'].firstWhere(
-            (h) => DateTime.parse(h['time']).hour == hour,
+        if (forecastDays != null) {
+          final formattedSelectedDate =
+              DateFormat('yyyy-MM-dd').format(scheduledDateTime);
+          final forecastDay = forecastDays.firstWhere(
+            (day) => day['date'] == formattedSelectedDate,
             orElse: () => null,
           );
 
-          if (weatherData != null) {
-            setState(() {
-              _weatherInfo = '''
-Weather forecast for ${_cityController.text}:
-- Date: ${DateFormat('EEEE, MMMM d').format(scheduledDateTime)}
-- Time: ${_selectedTime!.format(context)}
-- Condition: ${weatherData['condition']['text']}
-- Temperature: ${weatherData['temp_c']}°C
-- Feels like: ${weatherData['feelslike_c']}°C
-- Humidity: ${weatherData['humidity']}%
-- Wind: ${weatherData['wind_kph']} km/h
-- Precipitation: ${weatherData['precip_mm']} mm
-''';
-            });
-          } else {
-            setState(() {
-              _weatherInfo = 'No weather data available for selected time';
-            });
+          if (forecastDay != null) {
+            final hour = scheduledDateTime.hour;
+            final hoursList = forecastDay['hour'] as List;
+            final weatherData = hoursList.firstWhere(
+              (h) => DateTime.parse(h['time']).hour == hour,
+              orElse: () => null,
+            );
+
+            if (weatherData != null && weatherData['condition'] != null) {
+              String iconUrl = weatherData['condition']['icon'];
+              if (iconUrl.startsWith('//')) {
+                iconUrl = 'https:$iconUrl';
+              }
+
+              if (mounted) {
+                setState(() {
+                  _weatherData = {
+                    'city': data['location']?['name'] ?? 'Nieznane miasto',
+                    'date':
+                        DateFormat('EEEE, d MMMM').format(scheduledDateTime),
+                    'time': _selectedTime!.format(context),
+                    'condition':
+                        weatherData['condition']['text'] ?? 'Nieznane warunki',
+                    'icon': iconUrl,
+                    'temp': (weatherData['temp_c'] as num?)?.round() ?? 0,
+                    'feels_like':
+                        (weatherData['feelslike_c'] as num?)?.round() ?? 0,
+                    'humidity': weatherData['humidity'] ?? 0,
+                    'wind': (weatherData['wind_kph'] as num?)?.round() ?? 0,
+                    'precip': weatherData['precip_mm'] ?? 0,
+                  };
+                });
+              }
+            }
           }
-        } else {
-          setState(() {
-            _weatherInfo = 'No forecast available for selected date';
-          });
         }
       } else {
-        setState(() {
-          _weatherInfo = 'Failed to fetch weather data: ${response.statusCode}';
-        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Błąd API pogodowego: ${response.statusCode}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     } catch (e) {
-      setState(() {
-        _weatherInfo = 'Error fetching weather: ${e.toString()}';
-      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Błąd pobierania pogody: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
-      setState(() {
-        _isLoadingWeather = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoadingWeather = false;
+        });
+      }
     }
+  }
+
+  Widget _buildWeatherCard() {
+    if (_weatherData == null || _weatherData!['icon'] == null)
+      return const SizedBox();
+
+    return Card(
+      color: Colors.grey[800],
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Pogoda dla ${_weatherData!['city']}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                CachedNetworkImage(
+                  imageUrl: _weatherData!['icon'],
+                  width: 48,
+                  height: 48,
+                  placeholder: (context, url) => Container(
+                    width: 48,
+                    height: 48,
+                    child: const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+                  errorWidget: (context, url, error) =>
+                      const Icon(Icons.error, color: Colors.white),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${_weatherData!['date']} • ${_weatherData!['time']}',
+              style: TextStyle(color: Colors.grey[400]),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text(
+                  '${_weatherData!['temp']}°C',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Odczuwalna: ${_weatherData!['feels_like']}°C',
+                      style: TextStyle(color: Colors.grey[400]),
+                    ),
+                    Text(
+                      _weatherData!['condition'],
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildWeatherStat('Wilgotność', '${_weatherData!['humidity']}%',
+                    Icons.opacity),
+                _buildWeatherStat(
+                    'Wiatr', '${_weatherData!['wind']} km/h', Icons.air),
+                _buildWeatherStat(
+                    'Opady', '${_weatherData!['precip']} mm', Icons.water_drop),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherStat(String label, String value, IconData icon) {
+    return Column(
+      children: [
+        Icon(icon, color: Colors.blue[300], size: 24),
+        const SizedBox(height: 4),
+        Text(value, style: const TextStyle(color: Colors.white)),
+        Text(label, style: TextStyle(color: Colors.grey[400], fontSize: 12)),
+      ],
+    );
   }
 
   @override
@@ -192,7 +377,7 @@ Weather forecast for ${_cityController.text}:
     return Scaffold(
       backgroundColor: Colors.grey[900],
       appBar: AppBar(
-        title: const Text('Schedule Workout',
+        title: const Text('Zaplanuj trening',
             style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.grey[900],
         elevation: 0,
@@ -206,102 +391,105 @@ Weather forecast for ${_cityController.text}:
         padding: const EdgeInsets.all(16.0),
         child: ListView(
           children: [
-            // Date selection
-            ListTile(
-              title: Text(
-                _selectedDate == null
-                    ? 'Select Date'
-                    : 'Date: ${DateFormat.yMMMMd().format(_selectedDate!)}',
-                style: const TextStyle(color: Colors.white),
-              ),
-              trailing: const Icon(Icons.calendar_today, color: Colors.white),
-              tileColor: Colors.grey[800],
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              onTap: () async {
-                final pickedDate = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.now(),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                  builder: (context, child) {
-                    return Theme(
-                      data: ThemeData.dark().copyWith(
-                        colorScheme: const ColorScheme.dark(
-                          primary: Colors.blue,
-                          onPrimary: Colors.white,
-                          surface: Colors.grey,
-                          onSurface: Colors.white,
-                        ),
-                        dialogBackgroundColor: Colors.grey[900],
-                      ),
-                      child: child!,
-                    );
-                  },
-                );
-                if (pickedDate != null) {
-                  setState(() {
-                    _selectedDate = pickedDate;
-                    _weatherInfo = null;
-                  });
-                }
-              },
+            Row(
+              children: [
+                Expanded(
+                  child: ListTile(
+                    title: Text(
+                      _selectedDate == null
+                          ? 'Wybierz datę'
+                          : DateFormat('d MMM').format(_selectedDate!),
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    trailing:
+                        const Icon(Icons.calendar_today, color: Colors.white),
+                    tileColor: Colors.grey[800],
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    onTap: () async {
+                      final pickedDate = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                        builder: (context, child) {
+                          return Theme(
+                            data: ThemeData.dark().copyWith(
+                              colorScheme: const ColorScheme.dark(
+                                primary: Colors.blue,
+                                onPrimary: Colors.white,
+                                surface: Colors.grey,
+                                onSurface: Colors.white,
+                              ),
+                              dialogBackgroundColor: Colors.grey[900],
+                            ),
+                            child: child!,
+                          );
+                        },
+                      );
+                      if (pickedDate != null && mounted) {
+                        setState(() {
+                          _selectedDate = pickedDate;
+                          _weatherData = null;
+                        });
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ListTile(
+                    title: Text(
+                      _selectedTime == null
+                          ? 'Wybierz godzinę'
+                          : _selectedTime!.format(context),
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    trailing:
+                        const Icon(Icons.access_time, color: Colors.white),
+                    tileColor: Colors.grey[800],
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    onTap: () async {
+                      final pickedTime = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay.now(),
+                        builder: (context, child) {
+                          return Theme(
+                            data: ThemeData.dark().copyWith(
+                              colorScheme: const ColorScheme.dark(
+                                primary: Colors.blue,
+                                onPrimary: Colors.white,
+                                surface: Colors.grey,
+                                onSurface: Colors.white,
+                              ),
+                              dialogBackgroundColor: Colors.grey[900],
+                            ),
+                            child: child!,
+                          );
+                        },
+                      );
+                      if (pickedTime != null && mounted) {
+                        setState(() {
+                          _selectedTime = pickedTime;
+                          _weatherData = null;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ],
             ),
-
             const SizedBox(height: 16),
-
-            // Time selection
-            ListTile(
-              title: Text(
-                _selectedTime == null
-                    ? 'Select Time'
-                    : 'Time: ${_selectedTime!.format(context)}',
-                style: const TextStyle(color: Colors.white),
-              ),
-              trailing: const Icon(Icons.access_time, color: Colors.white),
-              tileColor: Colors.grey[800],
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              onTap: () async {
-                final pickedTime = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay.now(),
-                  builder: (context, child) {
-                    return Theme(
-                      data: ThemeData.dark().copyWith(
-                        colorScheme: const ColorScheme.dark(
-                          primary: Colors.blue,
-                          onPrimary: Colors.white,
-                          surface: Colors.grey,
-                          onSurface: Colors.white,
-                        ),
-                        dialogBackgroundColor: Colors.grey[900],
-                      ),
-                      child: child!,
-                    );
-                  },
-                );
-                if (pickedTime != null) {
-                  setState(() {
-                    _selectedTime = pickedTime;
-                    _weatherInfo = null;
-                  });
-                }
-              },
-            ),
-
-            const SizedBox(height: 16),
-
-            // City input for weather
             TextField(
               controller: _cityController,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'City (without Polish characters)',
+                labelText: 'Miasto (bez polskich znaków)',
                 labelStyle: TextStyle(color: Colors.grey[400]),
-                hintText: 'e.g., Warsaw, Berlin, London',
+                hintText: 'np. Warsaw, Berlin, London',
                 hintStyle: TextStyle(color: Colors.grey[500]),
                 filled: true,
                 fillColor: Colors.grey[800],
@@ -310,35 +498,21 @@ Weather forecast for ${_cityController.text}:
                   borderSide: BorderSide.none,
                 ),
                 suffixIcon: IconButton(
-                  icon: const Icon(Icons.search, color: Colors.white),
+                  icon: _isLoadingWeather
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.search, color: Colors.white),
                   onPressed: _fetchWeather,
                 ),
               ),
               onSubmitted: (_) => _fetchWeather(),
             ),
-
             const SizedBox(height: 16),
-
-            // Weather information display
-            if (_isLoadingWeather)
-              const Center(child: CircularProgressIndicator())
-            else if (_weatherInfo != null)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey[800],
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.blue[800]!),
-                ),
-                child: Text(
-                  _weatherInfo!,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
-                ),
-              ),
-
+            if (_weatherData != null) _buildWeatherCard(),
             const SizedBox(height: 24),
-
-            // Workout selection
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
@@ -347,7 +521,7 @@ Weather forecast for ${_cityController.text}:
               ),
               child: DropdownButton<String>(
                 value: _selectedWorkout,
-                hint: const Text('Select Workout',
+                hint: const Text('Wybierz trening',
                     style: TextStyle(color: Colors.white)),
                 isExpanded: true,
                 dropdownColor: Colors.grey[850],
@@ -360,30 +534,29 @@ Weather forecast for ${_cityController.text}:
                   );
                 }).toList(),
                 onChanged: (value) {
-                  setState(() {
-                    _selectedWorkout = value;
-                    _selectedExercises.clear();
+                  if (mounted) {
+                    setState(() {
+                      _selectedWorkout = value;
+                      _selectedExercises.clear();
 
-                    if (_selectedWorkout != null) {
-                      final selected = uniqueWorkouts.firstWhere(
-                        (w) => w.name == _selectedWorkout,
-                      );
-                      _selectedExercises.addAll(selected.exercises);
-                    }
-                  });
+                      if (_selectedWorkout != null) {
+                        final selected = uniqueWorkouts.firstWhere(
+                          (w) => w.name == _selectedWorkout,
+                        );
+                        _selectedExercises.addAll(selected.exercises);
+                      }
+                    });
+                  }
                 },
               ),
             ),
-
             const SizedBox(height: 24),
-
-            // Exercises list
             if (_selectedExercises.isNotEmpty)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Exercises:',
+                    'Ćwiczenia:',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -422,63 +595,68 @@ Weather forecast for ${_cityController.text}:
                   }).toList(),
                 ],
               ),
-
             const SizedBox(height: 30),
-
-            // Save button
             ElevatedButton(
               onPressed: () async {
                 if (_selectedDate == null ||
                     _selectedTime == null ||
                     _selectedWorkout == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Please fill all required fields'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Wypełnij wszystkie wymagane pola'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
                   return;
                 }
 
-                final scheduledDateTime = DateTime(
-                  _selectedDate!.year,
-                  _selectedDate!.month,
-                  _selectedDate!.day,
-                  _selectedTime!.hour,
-                  _selectedTime!.minute,
-                );
+                try {
+                  final scheduledDateTime = DateTime(
+                    _selectedDate!.year,
+                    _selectedDate!.month,
+                    _selectedDate!.day,
+                    _selectedTime!.hour,
+                    _selectedTime!.minute,
+                  );
 
-                // Set reminder 1 hour before
-                final reminderTime =
-                    scheduledDateTime.subtract(const Duration(hours: 1));
+                  final reminderTime =
+                      scheduledDateTime.subtract(const Duration(hours: 1));
 
-                // Create new scheduled workout
-                final newScheduledWorkout = ScheduledWorkout(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  workoutName: _selectedWorkout!,
-                  scheduledDate: scheduledDateTime,
-                  exercises: _selectedExercises,
-                );
+                  final newScheduledWorkout = ScheduledWorkout(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    workoutName: _selectedWorkout!,
+                    scheduledDate: scheduledDateTime,
+                    exercises: _selectedExercises,
+                  );
 
-                // Save to database
-                final scheduleProvider =
-                    Provider.of<ScheduleProvider>(context, listen: false);
-                scheduleProvider.addScheduledWorkout(newScheduledWorkout);
+                  final scheduleProvider =
+                      Provider.of<ScheduleProvider>(context, listen: false);
+                  scheduleProvider.addScheduledWorkout(newScheduledWorkout);
 
-                // Set notification
-                await _scheduleNotification(
-                  'Workout Reminder',
-                  'Your "${_selectedWorkout!}" workout is scheduled in 1 hour!',
-                  reminderTime,
-                );
+                  await _scheduleNotification(
+                    'Przypomnienie o treningu',
+                    'Twój trening "${_selectedWorkout!}" zaplanowano za 1 godzinę!',
+                    reminderTime,
+                  );
 
-                // Return to schedule page
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const SchedulePage(),
-                  ),
-                );
+                  if (!mounted) return;
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(
+                        builder: (context) => const SchedulePage()),
+                    (Route<dynamic> route) => false,
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content:
+                          Text('Błąd podczas zapisywania: ${e.toString()}'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.blue[800],
@@ -488,7 +666,7 @@ Weather forecast for ${_cityController.text}:
                 ),
               ),
               child: const Text(
-                'Schedule Workout',
+                'Zaplanuj trening',
                 style: TextStyle(fontSize: 18),
               ),
             ),
