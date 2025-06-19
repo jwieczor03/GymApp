@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gymapp/pages/home_page.dart';
 import 'package:gymapp/pages/schedule_page.dart';
+import 'package:gymapp/pages/progress_stats_page.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
@@ -83,6 +84,32 @@ class WelcomePage extends StatelessWidget {
                 ),
                 child: const Text(
                   'My Schedule',
+                  style: TextStyle(fontSize: 18, color: Colors.white),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            SizedBox(
+              width: 200,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ProgressStatsPage(),
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.purple[800],
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Statystyki',
                   style: TextStyle(fontSize: 18, color: Colors.white),
                 ),
               ),
