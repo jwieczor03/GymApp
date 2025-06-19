@@ -13,19 +13,19 @@ class ProgressStatsPage extends StatelessWidget {
     final workoutProvider = Provider.of<WorkoutProvider>(context);
     final heatMapData = workoutProvider.heatMapData;
 
-    // Przygotuj dane do wykresu
+    // Prepare data for charts
     final weeklyData = _calculateWeeklyProgress(heatMapData);
     final monthlyData = _calculateMonthlyProgress(heatMapData);
 
     return Scaffold(
       backgroundColor: Colors.grey[900],
       appBar: AppBar(
-        title: const Text('Statystyki Postępów',
+        title: const Text('Progress Statistics',
             style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.grey[900],
         iconTheme: const IconThemeData(color: Colors.white),
         leading: IconButton(
-          // Dodany przycisk wstecz
+          // Added back button
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
             Navigator.pushReplacement(
@@ -40,10 +40,10 @@ class ProgressStatsPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle('Podsumowanie Miesięczne'),
+            _buildSectionTitle('Monthly Summary'),
             _buildMonthlySummary(monthlyData),
             const SizedBox(height: 30),
-            _buildSectionTitle('Aktywność Tygodniowa'),
+            _buildSectionTitle('Weekly Activity'),
             SizedBox(
               height: 200,
               child: SfCartesianChart(
@@ -68,7 +68,7 @@ class ProgressStatsPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 30),
-            _buildSectionTitle('Trendy Długoterminowe'),
+            _buildSectionTitle('Long-term Trends'),
             _buildHeatMapInsights(heatMapData),
           ],
         ),
@@ -103,8 +103,8 @@ class ProgressStatsPage extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildStatCard('$sessions', 'Sesje w tym miesiącu'),
-          _buildStatCard('${_calculateStreak(monthlyData)}', 'Aktualna seria'),
+          _buildStatCard('$sessions', 'Sessions this month'),
+          _buildStatCard('${_calculateStreak(monthlyData)}', 'Current streak'),
         ],
       ),
     );
@@ -147,17 +147,17 @@ class ProgressStatsPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Najaktywniejszy dzień: ${DateFormat('EEEE').format(busiestDay)}',
+            'Busiest day: ${DateFormat('EEEE').format(busiestDay)}',
             style: const TextStyle(color: Colors.white, fontSize: 16),
           ),
           const SizedBox(height: 10),
           Text(
-            'Konsystencja: $consistency% wykonanych sesji',
+            'Consistency: $consistency% of days with sessions',
             style: const TextStyle(color: Colors.white, fontSize: 16),
           ),
           const SizedBox(height: 10),
           Text(
-            'Łącznie sesji: ${heatMapData.values.where((v) => v > 0).length}',
+            'Total sessions: ${heatMapData.values.where((v) => v > 0).length}',
             style: const TextStyle(color: Colors.white, fontSize: 16),
           ),
         ],
@@ -165,7 +165,7 @@ class ProgressStatsPage extends StatelessWidget {
     );
   }
 
-  // Metody pomocnicze do obliczeń statystyk
+  // Helper methods for statistics calculations
   static Map<String, int> _calculateMonthlyProgress(Map<DateTime, int> data) {
     final Map<String, int> monthlyData = {};
     for (final entry in data.entries) {
@@ -179,7 +179,7 @@ class ProgressStatsPage extends StatelessWidget {
   static Map<String, int> _calculateWeeklyProgress(Map<DateTime, int> data) {
     final Map<String, int> weeklyData = {};
     for (final entry in data.entries) {
-      final week = 'Tydz. ${entry.key.weekday}';
+      final week = 'Week ${entry.key.weekday}';
       weeklyData.update(week, (value) => value + entry.value,
           ifAbsent: () => entry.value);
     }

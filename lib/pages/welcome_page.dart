@@ -109,7 +109,7 @@ class WelcomePage extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  'Statystyki',
+                  'Stats & Progress',
                   style: TextStyle(fontSize: 18, color: Colors.white),
                 ),
               ),

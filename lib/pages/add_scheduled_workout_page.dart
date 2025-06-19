@@ -73,8 +73,8 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
   ) async {
     final androidPlatformChannelSpecifics = AndroidNotificationDetails(
       'workout_channel_id',
-      'Przypomnienia o treningach',
-      channelDescription: 'Kanał dla przypomnień o zaplanowanych treningach',
+      'Workout Reminders',
+      channelDescription: 'Channel for scheduled workout reminders',
       importance: Importance.high,
       priority: Priority.high,
       ticker: 'ticker',
@@ -134,7 +134,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content:
-                Text('Błąd podczas planowania powiadomienia: ${e.toString()}'),
+                Text('Error scheduling notification: ${e.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -149,7 +149,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Proszę wybrać datę, godzinę i wprowadzić miasto'),
+            content: Text('Please select date, time and enter city'),
             backgroundColor: Colors.red,
           ),
         );
@@ -210,12 +210,12 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
               if (mounted) {
                 setState(() {
                   _weatherData = {
-                    'city': data['location']?['name'] ?? 'Nieznane miasto',
+                    'city': data['location']?['name'] ?? 'Unknown city',
                     'date':
                         DateFormat('EEEE, d MMMM').format(scheduledDateTime),
                     'time': _selectedTime!.format(context),
                     'condition':
-                        weatherData['condition']['text'] ?? 'Nieznane warunki',
+                        weatherData['condition']['text'] ?? 'Unknown condition',
                     'icon': iconUrl,
                     'temp': (weatherData['temp_c'] as num?)?.round() ?? 0,
                     'feels_like':
@@ -233,7 +233,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Błąd API pogodowego: ${response.statusCode}'),
+              content: Text('Weather API error: ${response.statusCode}'),
               backgroundColor: Colors.red,
             ),
           );
@@ -243,7 +243,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Błąd pobierania pogody: ${e.toString()}'),
+            content: Text('Error fetching weather: ${e.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -275,7 +275,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Pogoda dla ${_weatherData!['city']}',
+                  'Weather for ${_weatherData!['city']}',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -319,7 +319,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Odczuwalna: ${_weatherData!['feels_like']}°C',
+                      'Feels like: ${_weatherData!['feels_like']}°C',
                       style: TextStyle(color: Colors.grey[400]),
                     ),
                     Text(
@@ -334,12 +334,12 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildWeatherStat('Wilgotność', '${_weatherData!['humidity']}%',
+                _buildWeatherStat('Humidity', '${_weatherData!['humidity']}%',
                     Icons.opacity),
                 _buildWeatherStat(
-                    'Wiatr', '${_weatherData!['wind']} km/h', Icons.air),
+                    'Wind', '${_weatherData!['wind']} km/h', Icons.air),
                 _buildWeatherStat(
-                    'Opady', '${_weatherData!['precip']} mm', Icons.water_drop),
+                    'Precip.', '${_weatherData!['precip']} mm', Icons.water_drop),
               ],
             ),
           ],
@@ -377,7 +377,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
     return Scaffold(
       backgroundColor: Colors.grey[900],
       appBar: AppBar(
-        title: const Text('Zaplanuj trening',
+        title: const Text('Schedule workout',
             style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.grey[900],
         elevation: 0,
@@ -397,7 +397,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                   child: ListTile(
                     title: Text(
                       _selectedDate == null
-                          ? 'Wybierz datę'
+                          ? 'Select date'
                           : DateFormat('d MMM').format(_selectedDate!),
                       style: const TextStyle(color: Colors.white),
                     ),
@@ -442,7 +442,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                   child: ListTile(
                     title: Text(
                       _selectedTime == null
-                          ? 'Wybierz godzinę'
+                          ? 'Select time'
                           : _selectedTime!.format(context),
                       style: const TextStyle(color: Colors.white),
                     ),
@@ -487,9 +487,9 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
               controller: _cityController,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'Miasto (bez polskich znaków)',
+                labelText: 'City (no special characters)',
                 labelStyle: TextStyle(color: Colors.grey[400]),
-                hintText: 'np. Warsaw, Berlin, London',
+                hintText: 'e.g. Warsaw, Berlin, London',
                 hintStyle: TextStyle(color: Colors.grey[500]),
                 filled: true,
                 fillColor: Colors.grey[800],
@@ -521,7 +521,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
               ),
               child: DropdownButton<String>(
                 value: _selectedWorkout,
-                hint: const Text('Wybierz trening',
+                hint: const Text('Select workout',
                     style: TextStyle(color: Colors.white)),
                 isExpanded: true,
                 dropdownColor: Colors.grey[850],
@@ -556,7 +556,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Ćwiczenia:',
+                    'Exercises:',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -604,7 +604,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Wypełnij wszystkie wymagane pola'),
+                        content: Text('Please fill all required fields'),
                         backgroundColor: Colors.red,
                       ),
                     );
@@ -636,8 +636,8 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                   scheduleProvider.addScheduledWorkout(newScheduledWorkout);
 
                   await _scheduleNotification(
-                    'Przypomnienie o treningu',
-                    'Twój trening "${_selectedWorkout!}" zaplanowano za 1 godzinę!',
+                    'Workout reminder',
+                    'Your workout "${_selectedWorkout!}" is scheduled in 1 hour!',
                     reminderTime,
                   );
 
@@ -652,7 +652,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content:
-                          Text('Błąd podczas zapisywania: ${e.toString()}'),
+                          Text('Error saving: ${e.toString()}'),
                       backgroundColor: Colors.red,
                     ),
                   );
@@ -666,7 +666,7 @@ class _AddScheduledWorkoutPageState extends State<AddScheduledWorkoutPage> {
                 ),
               ),
               child: const Text(
-                'Zaplanuj trening',
+                'Schedule workout',
                 style: TextStyle(fontSize: 18),
               ),
             ),
