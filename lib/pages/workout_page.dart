@@ -194,83 +194,96 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 topRight: Radius.circular(20),
               ),
             ),
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              physics: const BouncingScrollPhysics(),
-              itemCount: workout.exercises.length,
-              itemBuilder: (context, index) {
-                final exercise = workout.exercises[index];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[850],
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 16,
-                    ),
-                    title: Text(
-                      exercise.name,
+            child: workout.exercises.isEmpty
+                ? Center(
+                    child: Text(
+                      "excuses don't make results\nadd some exercises",
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        decoration: exercise.isCompleted
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                        decorationColor: Colors.red,
-                        decorationThickness: 2,
+                        color: Colors.grey[400],
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 8.0),
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          Chip(
-                            backgroundColor: Colors.blue[800]!.withOpacity(0.6),
-                            label: Text(
-                              exercise.weight,
-                              style: const TextStyle(color: Colors.white),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: workout.exercises.length,
+                    itemBuilder: (context, index) {
+                      final exercise = workout.exercises[index];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[850],
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 16,
+                          ),
+                          title: Text(
+                            exercise.name,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              decoration: exercise.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : TextDecoration.none,
+                              decorationColor: Colors.red,
+                              decorationThickness: 2,
                             ),
                           ),
-                          Chip(
-                            backgroundColor: Colors.grey[700]!,
-                            label: Text(
-                              "${exercise.reps} reps",
-                              style: const TextStyle(color: Colors.white),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [
+                                Chip(
+                                  backgroundColor:
+                                      Colors.blue[800]!.withOpacity(0.6),
+                                  label: Text(
+                                    exercise.weight,
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                                Chip(
+                                  backgroundColor: Colors.grey[700]!,
+                                  label: Text(
+                                    "${exercise.reps} reps",
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                                Chip(
+                                  backgroundColor: Colors.grey[700]!,
+                                  label: Text(
+                                    "${exercise.sets} sets",
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Chip(
-                            backgroundColor: Colors.grey[700]!,
-                            label: Text(
-                              "${exercise.sets} sets",
-                              style: const TextStyle(color: Colors.white),
+                          trailing: IconButton(
+                            icon: Icon(
+                              exercise.isCompleted
+                                  ? Icons.check_circle
+                                  : Icons.check_circle_outline,
+                              color: exercise.isCompleted
+                                  ? Colors.green
+                                  : Colors.grey[400],
                             ),
+                            onPressed: () {
+                              toggleExerciseCompletion(exercise.name);
+                            },
                           ),
-                        ],
-                      ),
-                    ),
-                    trailing: IconButton(
-                      icon: Icon(
-                        exercise.isCompleted
-                            ? Icons.check_circle
-                            : Icons.check_circle_outline,
-                        color: exercise.isCompleted
-                            ? Colors.green
-                            : Colors.grey[400],
-                      ),
-                      onPressed: () {
-                        toggleExerciseCompletion(exercise.name);
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
         );
       },
