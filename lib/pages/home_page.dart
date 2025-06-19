@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gymapp/components/heat_map.dart';
+import 'package:gymapp/pages/welcome_page.dart';
 import 'package:gymapp/pages/workout_page.dart';
 import 'package:provider/provider.dart';
 import 'package:gymapp/providers/workout_provider.dart';
@@ -98,6 +99,15 @@ class _HomePageState extends State<HomePage> {
           backgroundColor: Colors.grey[900],
           elevation: 0,
           iconTheme: const IconThemeData(color: Colors.white),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const WelcomePage()),
+              );
+            },
+          ),
         ),
         floatingActionButton: FloatingActionButton(
           onPressed: createNewWorkout,

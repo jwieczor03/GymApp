@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gymapp/data/workout_data.dart';
 import 'package:gymapp/models/scheduled_workout.dart';
 import 'package:gymapp/pages/add_scheduled_workout_page.dart';
+import 'package:gymapp/pages/welcome_page.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:gymapp/providers/schedule_provider.dart';
@@ -23,6 +24,15 @@ class SchedulePage extends StatelessWidget {
             backgroundColor: Colors.grey[900],
             elevation: 0,
             iconTheme: const IconThemeData(color: Colors.white),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (context) => const WelcomePage()),
+                );
+              },
+            ),
           ),
           floatingActionButton: FloatingActionButton(
             onPressed: () {

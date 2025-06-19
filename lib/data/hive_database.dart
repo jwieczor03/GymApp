@@ -1,5 +1,4 @@
 import 'package:gymapp/datetime/date_time.dart';
-import 'package:gymapp/models/exercise.dart';
 import 'package:gymapp/models/workout.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:gymapp/models/scheduled_workout.dart';
@@ -40,7 +39,9 @@ class HiveDatabase {
 
   List<Workout> readWorkouts() {
     if (!_myBox.isOpen) return [];
-    return _myBox.get("workouts", defaultValue: <Workout>[]);
+    final workouts = _myBox.get("workouts");
+    if (workouts == null) return [];
+    return List<Workout>.from(workouts);
   }
 
   int getCompletionStatus(String date) {
@@ -58,6 +59,8 @@ class HiveDatabase {
 
   List<ScheduledWorkout> getScheduledWorkouts() {
     if (!_myBox.isOpen) return [];
-    return _myBox.get("scheduled_workouts", defaultValue: <ScheduledWorkout>[]);
+    final workouts = _myBox.get("scheduled_workouts");
+    if (workouts == null) return [];
+    return List<ScheduledWorkout>.from(workouts);
   }
 }
