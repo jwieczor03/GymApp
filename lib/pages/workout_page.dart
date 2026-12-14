@@ -24,6 +24,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: Colors.grey[900],
         title: const Text('Add New Exercise',
             style: TextStyle(color: Colors.white)),
@@ -49,7 +50,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
               controller: weightController,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: 'Weight (e.g., 20kg)',
+                labelText: 'Weight',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                hintText: 'e.g., 20 kg',
                 hintStyle: TextStyle(color: Colors.grey[400]),
                 filled: true,
                 fillColor: Colors.grey[800],
